@@ -7,21 +7,27 @@
     "tempo": "dist/index.js"
   },
   "scripts": {
-    "build": "tsc",
+    "build": "tsc && cpx \"src/db/migrations/*.sql\" dist/db/migrations",
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "eslint src/"
   },
-  "keywords": ["cli", "task", "time-tracker"],
+  "keywords": [
+    "cli",
+    "task",
+    "time-tracker"
+  ],
   "author": "",
   "license": "ISC",
   "type": "module",
   "dependencies": {
-    "better-sqlite3": "^11.0.0"
+    "better-sqlite3": "^11.0.0",
+    "fast-csv": "^5.0.5"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^7.6.12",
     "@types/node": "^22.0.0",
+    "cpx2": "^8.0.0",
     "eslint": "^9.0.0",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.0.0",

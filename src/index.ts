@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 
+import fs from "node:fs";
+import { writeToString } from "fast-csv";
 import { getDb } from "./db/index.js";
 import type { RecurrenceRule } from "./db/types.js";
 
 /**
  * Entry point for the Tempo CLI.
  */
-function main(): void {
+async function main(): Promise<void> {
   const args = process.argv.slice(2);
   const command = args[0];
 
@@ -109,6 +111,23 @@ function main(): void {
       break;
     }
 
+    case "export": {
+      const rows = db.getExportRows();
+      if (rows.length === 0) {
+        console.log("No tasks to export.");
+        break;
+      }
+      const csvStr = await writeToString(rows, { headers: true });
+      const outFile = args[1];
+      if (outFile) {
+        fs.writeFileSync(outFile, csvStr, "utf-8");
+        console.log(`Exported ${rows.length} task(s) to ${outFile}`);
+      } else {
+        process.stdout.write(csvStr + "\n");
+      }
+      break;
+    }
+
     default:
       console.log("Tempo — CLI Task & Time Tracker\n");
       console.log("Commands:");
@@ -118,6 +137,7 @@ function main(): void {
       console.log("  tempo start <id>          Start timing a task");
       console.log("  tempo stop <id>           Stop timing a task");
       console.log("  tempo report              Show time report");
+      console.log("  tempo export [file]       Export tasks to CSV");
       break;
   }
 }

@@ -3,7 +3,7 @@ import path from "node:path";
 import os from "node:os";
 import fs from "node:fs";
 import { migrate } from "./migrate.js";
-import type { Task, TimeEntry, ReportRow, TempoDb, RecurrenceRule } from "./types.js";
+import type { Task, TimeEntry, ReportRow, ExportRow, TempoDb, RecurrenceRule } from "./types.js";
 
 const DEFAULT_DB_PATH = path.join(os.homedir(), ".tempo", "tempo.db");
 
@@ -107,6 +107,26 @@ export function getDb(dbPath: string = DEFAULT_DB_PATH): TempoDb {
            ORDER BY total_seconds DESC`
         )
         .all() as ReportRow[];
+    },
+
+    /** Export all tasks with their total tracked time as structured rows. */
+    getExportRows(): ExportRow[] {
+      return sqlite
+        .prepare(
+          `SELECT t.id AS task_id, t.description, t.tags, t.recurrence_rule,
+                  t.created_at, t.completed_at,
+                  COALESCE(CAST(SUM(
+                    CASE WHEN te.stopped_at IS NOT NULL
+                      THEN strftime('%s', te.stopped_at) - strftime('%s', te.started_at)
+                      ELSE 0
+                    END
+                  ) AS INTEGER), 0) AS total_seconds
+           FROM tasks t
+           LEFT JOIN time_entries te ON te.task_id = t.id
+           GROUP BY t.id
+           ORDER BY t.id`
+        )
+        .all() as ExportRow[];
     },
 
     /** Close the database connection. */

@@ -26,6 +26,17 @@ export interface ReportRow {
   total_seconds: number;
 }
 
+/** A row in the CSV export, combining task info with total tracked time. */
+export interface ExportRow {
+  task_id: number;
+  description: string;
+  tags: string;
+  recurrence_rule: string | null;
+  created_at: string;
+  completed_at: string | null;
+  total_seconds: number;
+}
+
 /** Public interface for all database operations. */
 export interface TempoDb {
   /** Add a new task and return it. */
@@ -40,6 +51,8 @@ export interface TempoDb {
   stopTimer(taskId: number): void;
   /** Get a time report with total seconds per task. Excludes running timers. */
   getReport(): ReportRow[];
+  /** Export all tasks with their total tracked time as structured rows. */
+  getExportRows(): ExportRow[];
   /** Close the database connection. */
   close(): void;
 }

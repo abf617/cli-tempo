@@ -1,8 +1,12 @@
+/** Valid recurrence rules for a task. */
+export type RecurrenceRule = "daily" | "weekly" | "monthly";
+
 /** A tracked task. */
 export interface Task {
   id: number;
   description: string;
   tags: string;
+  recurrence_rule: RecurrenceRule | null;
   created_at: string;
   completed_at: string | null;
 }
@@ -25,11 +29,11 @@ export interface ReportRow {
 /** Public interface for all database operations. */
 export interface TempoDb {
   /** Add a new task and return it. */
-  addTask(description: string, tags?: string[]): Task;
+  addTask(description: string, tags?: string[], recurrence?: RecurrenceRule): Task;
   /** List all tasks. */
   listTasks(): Task[];
-  /** Mark a task as completed. */
-  completeTask(id: number): void;
+  /** Mark a task as completed. If the task has a recurrence rule, a new task is created. */
+  completeTask(id: number): Task | null;
   /** Start a timer for a task. */
   startTimer(taskId: number): TimeEntry;
   /** Stop the running timer for a task. */

@@ -3,7 +3,7 @@ import path from "node:path";
 import os from "node:os";
 import fs from "node:fs";
 import { migrate } from "./migrate.js";
-import type { Task, TimeEntry, ReportRow, TempoDb } from "./types.js";
+import type { Task, TimeEntry, ReportRow, TempoDb, RecurrenceRule } from "./types.js";
 
 const DEFAULT_DB_PATH = path.join(os.homedir(), ".tempo", "tempo.db");
 
@@ -20,33 +20,55 @@ export function getDb(dbPath: string = DEFAULT_DB_PATH): TempoDb {
   sqlite.pragma("journal_mode = WAL");
   migrate(sqlite);
 
+  /** Helper to insert a task row. */
+  function addTask(description: string, tags: string[] = [], recurrence?: RecurrenceRule): Task {
+    const tagsStr = tags.join(",");
+    const stmt = sqlite.prepare(
+      "INSERT INTO tasks (description, tags, recurrence_rule) VALUES (?, ?, ?)"
+    );
+    const info = stmt.run(description, tagsStr, recurrence ?? null);
+    return {
+      id: Number(info.lastInsertRowid),
+      description,
+      tags: tagsStr,
+      recurrence_rule: recurrence ?? null,
+      created_at: new Date().toISOString(),
+      completed_at: null,
+    };
+  }
+
   return {
     /** Add a new task and return it. */
-    addTask(description: string, tags: string[] = []): Task {
-      const tagsStr = tags.join(",");
-      const stmt = sqlite.prepare(
-        "INSERT INTO tasks (description, tags) VALUES (?, ?)"
-      );
-      const info = stmt.run(description, tagsStr);
-      return {
-        id: Number(info.lastInsertRowid),
-        description,
-        tags: tagsStr,
-        created_at: new Date().toISOString(),
-        completed_at: null,
-      };
-    },
+    addTask,
 
     /** List all tasks. */
     listTasks(): Task[] {
       return sqlite.prepare("SELECT * FROM tasks ORDER BY id").all() as Task[];
     },
 
-    /** Mark a task as completed. */
-    completeTask(id: number): void {
-      sqlite
-        .prepare("UPDATE tasks SET completed_at = datetime('now') WHERE id = ?")
-        .run(id);
+    /** Mark a task as completed. If the task has a recurrence rule, a new task is created and returned. */
+    completeTask(id: number): Task | null {
+      const completeAndRecur = sqlite.transaction(() => {
+        const task = sqlite
+          .prepare("SELECT * FROM tasks WHERE id = ?")
+          .get(id) as Task | undefined;
+
+        if (!task) {
+          throw new Error(`Task with id ${id} not found`);
+        }
+
+        sqlite
+          .prepare("UPDATE tasks SET completed_at = datetime('now') WHERE id = ?")
+          .run(id);
+
+        if (task.recurrence_rule) {
+          const tags = task.tags.length > 0 ? task.tags.split(",") : [];
+          return addTask(task.description, tags, task.recurrence_rule);
+        }
+        return null;
+      });
+
+      return completeAndRecur();
     },
 
     /** Start a timer for a task. */

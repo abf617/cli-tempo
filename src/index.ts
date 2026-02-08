@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import { getDb } from "./db/index.js";
+import type { RecurrenceRule } from "./db/types.js";
 
 /**
  * Entry point for the Tempo CLI.
@@ -13,13 +14,26 @@ function main(): void {
 
   switch (command) {
     case "add": {
-      const description = args.slice(1).join(" ");
+      const everyIdx = args.indexOf("--every");
+      let recurrence: RecurrenceRule | undefined;
+      const filteredArgs = [...args];
+      if (everyIdx !== -1) {
+        const rule = filteredArgs[everyIdx + 1] as string | undefined;
+        if (rule !== "daily" && rule !== "weekly" && rule !== "monthly") {
+          console.error("Invalid recurrence rule. Use: daily, weekly, or monthly");
+          process.exit(1);
+        }
+        recurrence = rule;
+        filteredArgs.splice(everyIdx, 2);
+      }
+      const description = filteredArgs.slice(1).join(" ");
       if (!description) {
-        console.error("Usage: tempo add <description>");
+        console.error("Usage: tempo add <description> [--every daily|weekly|monthly]");
         process.exit(1);
       }
-      const task = db.addTask(description);
-      console.log(`Added task #${task.id}: ${task.description}`);
+      const task = db.addTask(description, [], recurrence);
+      const recurStr = task.recurrence_rule ? ` (repeats ${task.recurrence_rule})` : "";
+      console.log(`Added task #${task.id}: ${task.description}${recurStr}`);
       break;
     }
 
@@ -32,7 +46,8 @@ function main(): void {
       for (const task of tasks) {
         const status = task.completed_at ? "[done]" : "[    ]";
         const tags = task.tags ? `  [${task.tags}]` : "";
-        console.log(`  ${status} #${task.id}  ${task.description}${tags}`);
+        const recur = task.recurrence_rule ? `  (${task.recurrence_rule})` : "";
+        console.log(`  ${status} #${task.id}  ${task.description}${tags}${recur}`);
       }
       break;
     }
@@ -43,8 +58,11 @@ function main(): void {
         console.error("Usage: tempo done <id>");
         process.exit(1);
       }
-      db.completeTask(id);
+      const nextTask = db.completeTask(id);
       console.log(`Marked task #${id} as done.`);
+      if (nextTask) {
+        console.log(`Recurring task created: #${nextTask.id}: ${nextTask.description}`);
+      }
       break;
     }
 
@@ -94,7 +112,7 @@ function main(): void {
     default:
       console.log("Tempo — CLI Task & Time Tracker\n");
       console.log("Commands:");
-      console.log("  tempo add <description>   Add a new task");
+      console.log("  tempo add <description> [--every daily|weekly|monthly]");
       console.log("  tempo list                List all tasks");
       console.log("  tempo done <id>           Mark a task as complete");
       console.log("  tempo start <id>          Start timing a task");
